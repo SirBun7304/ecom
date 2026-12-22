@@ -19,14 +19,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $prod = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$prod) {
-            $flashError = 'ไม่พบสินค้าที่ต้องการเพิ่ม';
+            $_SESSION['cart_flash_err'] = 'ไม่พบสินค้าที่ต้องการเพิ่ม';
         } elseif ((int)$prod['stock'] <= 0) {
-            $flashError = 'สินค้า "' . $prod['name'] . '" หมดสต็อก';
+            $_SESSION['cart_flash_err'] = 'สินค้า "' . $prod['name'] . '" หมดสต็อก';
         } else {
             $current = (int)($_SESSION['cart'][$productId] ?? 0);
             $newQty = min((int)$prod['stock'], $current + $qty);
             $_SESSION['cart'][$productId] = $newQty;
             $_SESSION['cart_flash_ok'] = 'เพิ่ม "' . $prod['name'] . '" ลงตะกร้าแล้ว (' . $newQty . ' ชิ้น)';
+        }
+        header('Location: cart.php');
+        exit;
+    }
+
+    if ($action === 'increase' && $productId > 0) {
+        $stmt = $pdo->prepare('SELECT stock FROM products WHERE id = ? LIMIT 1');
+        $stmt->execute([$productId]);
+        $prod = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($prod && (int)$prod['stock'] > 0) {
+            $current = (int)($_SESSION['cart'][$productId] ?? 0);
+            $_SESSION['cart'][$productId] = min((int)$prod['stock'], $current + 1);
+        }
+        header('Location: cart.php');
+        exit;
+    }
+
+    if ($action === 'decrease' && $productId > 0) {
+        $current = (int)($_SESSION['cart'][$productId] ?? 0);
+        if ($current <= 1) {
+            unset($_SESSION['cart'][$productId]);
+        } else {
+            $_SESSION['cart'][$productId] = $current - 1;
         }
         header('Location: cart.php');
         exit;
@@ -66,6 +89,10 @@ if (!empty($_SESSION['cart_flash_ok'])) {
     $flashOk = $_SESSION['cart_flash_ok'];
     unset($_SESSION['cart_flash_ok']);
 }
+if (!empty($_SESSION['cart_flash_err'])) {
+    $flashError = $_SESSION['cart_flash_err'];
+    unset($_SESSION['cart_flash_err']);
+}
 
 $items = [];
 $total = 0.0;
@@ -78,107 +105,122 @@ if (!empty($_SESSION['cart'])) {
     foreach ($rows as $row) {
         $pid = (int)$row['id'];
         $qty = min((int)$_SESSION['cart'][$pid], (int)$row['stock']);
-        if ($qty <= 0) {
+        if ($qty > 0) {
+            $subtotal = (float)$row['price'] * $qty;
+            $total += $subtotal;
+            $items[] = [
+                'id' => $pid,
+                'name' => $row['name'],
+                'price' => (float)$row['price'],
+                'stock' => (int)$row['stock'],
+                'qty' => $qty,
+                'subtotal' => $subtotal,
+            ];
+        } else {
             unset($_SESSION['cart'][$pid]);
-            continue;
         }
-        $_SESSION['cart'][$pid] = $qty;
-        $subtotal = (float)$row['price'] * $qty;
-        $total += $subtotal;
-        $items[] = [
-            'id' => $pid,
-            'name' => $row['name'],
-            'price' => (float)$row['price'],
-            'stock' => (int)$row['stock'],
-            'image' => $row['image'],
-            'qty' => $qty,
-            'subtotal' => $subtotal,
-        ];
     }
 }
+
 $cartCount = array_sum($_SESSION['cart']);
 ?>
 <!DOCTYPE html>
 <html lang="th">
-
 <head>
     <meta charset="UTF-8">
-    <title>ตะกร้าสินค้า</title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ตะกร้าสินค้า - ร้านค้าไอทีและโน้ตบุ๊ก</title>
+    <script src="https://cdn.tailwindcss.com"></script>
 </head>
-
-<body>
-    <div class="wrapper">
-        <header class="topbar">
-            <a class="logo" href="index.php">logo</a>
-            <a class="nav-tab" href="index.php">หน้าหลัก</a>
-            <a class="nav-tab active" href="cart.php">ตะกร้าสินค้า <?php if ($cartCount > 0): ?><span class="badge"><?= $cartCount ?></span><?php endif; ?></a>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+<header class="bg-slate-900 text-white shadow">
+    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+        <a href="index.php" class="text-lg font-bold tracking-tight">IT &amp; Notebook Shop</a>
+        <nav class="flex flex-wrap items-center gap-4 text-sm">
+            <a href="index.php" class="text-slate-300 hover:text-white">หน้าหลัก</a>
+            <a href="cart.php" class="text-white font-semibold">ตะกร้าสินค้า (<?= (int)$cartCount ?>)</a>
             <?php if (isset($_SESSION['user_id'])): ?>
-                <a class="nav-tab" href="orders.php">ประวัติคำสั่งซื้อ</a>
-            <?php endif; ?>
-            <div class="spacer"></div>
-            <div class="profile-area">
-                <?php if (isset($_SESSION['user_id'])): ?>
-                    <div class="auth-links">
-                        <span><?= htmlspecialchars($_SESSION['user_name']) ?></span>
-                        <a href="auth/logout.php">ออก</a>
-                    </div>
-                    <a class="avatar" href="profile.php">👤</a>
-                <?php else: ?>
-                    <div class="auth-links"><a href="auth/login.php">เข้าสู่ระบบ</a></div>
-                <?php endif; ?>
-            </div>
-        </header>
-
-        <main class="content-box">
-            <h2>ตะกร้าสินค้า</h2>
-            <?php if ($flashError): ?><div class="alert-err"><?= htmlspecialchars($flashError) ?></div><?php endif; ?>
-            <?php if ($flashOk): ?><div class="alert-ok"><?= htmlspecialchars($flashOk) ?></div><?php endif; ?>
-
-            <?php if (!$items): ?>
-                <p>ยังไม่มีสินค้าในตะกร้า <a href="index.php">กลับไปเลือกสินค้า</a></p>
+                <a href="orders.php" class="text-slate-300 hover:text-white">คำสั่งซื้อของฉัน</a>
+                <a href="profile.php" class="text-slate-300 hover:text-white">โปรไฟล์</a>
+                <a href="auth/logout.php" class="text-rose-300 hover:text-rose-200">ออกจากระบบ</a>
             <?php else: ?>
-                <form method="POST">
-                    <input type="hidden" name="action" value="update">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>สินค้า</th>
-                                <th>ราคา</th>
-                                <th>จำนวน</th>
-                                <th>รวม</th>
-                                <th>จัดการ</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($items as $it): ?>
-                                <tr>
-                                    <td><?= htmlspecialchars($it['name']) ?></td>
-                                    <td><?= number_format($it['price'], 2) ?> บาท</td>
-                                    <td><input type="number" name="qty[<?= $it['id'] ?>]" value="<?= $it['qty'] ?>" min="0" max="<?= $it['stock'] ?>" style="width:76px;"></td>
-                                    <td><?= number_format($it['subtotal'], 2) ?> บาท</td>
-                                    <td>
-                                        <button class="btn btn-red" type="submit" formaction="cart.php" name="action" value="remove" onclick="this.form.product_id.value='<?= $it['id'] ?>'">ลบ</button>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                    <input type="hidden" name="product_id" value="0">
-                    <div style="margin-top:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                        <div>
-                            <button class="btn btn-muted" type="submit">อัปเดตจำนวน</button>
-                            <a class="btn btn-muted" href="index.php">เลือกซื้อเพิ่ม</a>
-                        </div>
-                        <div style="font-size:20px; font-weight:bold;">
-                            ยอดรวม: <?= number_format($total, 2) ?> บาท
-                            <a class="btn btn-green" href="checkout.php" style="margin-left:12px;">ดำเนินการสั่งซื้อ</a>
-                        </div>
-                    </div>
-                </form>
+                <a href="auth/login.php" class="text-slate-300 hover:text-white">เข้าสู่ระบบ</a>
             <?php endif; ?>
-        </main>
+        </nav>
     </div>
-</body>
+</header>
 
+<main class="max-w-5xl mx-auto px-4 py-8">
+    <a href="index.php" class="inline-flex items-center text-sm text-indigo-600 hover:text-indigo-800 mb-4">← เลือกซื้อสินค้าเพิ่มเติม</a>
+    <h1 class="text-2xl font-bold text-slate-900 mb-6">ตะกร้าสินค้า</h1>
+
+    <?php if ($flashOk): ?>
+        <div class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-emerald-800 text-sm"><?= htmlspecialchars($flashOk) ?></div>
+    <?php endif; ?>
+    <?php if ($flashError): ?>
+        <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-rose-800 text-sm"><?= htmlspecialchars($flashError) ?></div>
+    <?php endif; ?>
+
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <?php if (!$items): ?>
+            <div class="p-8 text-center text-slate-500 text-sm">
+                ยังไม่มีสินค้าในตะกร้า <a href="index.php" class="text-indigo-600 font-medium hover:underline">ไปเลือกซื้อสินค้า</a>
+            </div>
+        <?php else: ?>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left">
+                    <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                        <tr>
+                            <th class="px-4 py-3">สินค้า</th>
+                            <th class="px-4 py-3 text-right">ราคา/หน่วย</th>
+                            <th class="px-4 py-3 text-center">จำนวน</th>
+                            <th class="px-4 py-3 text-right">รวม</th>
+                            <th class="px-4 py-3 text-right">ลบ</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <?php foreach ($items as $it): ?>
+                            <tr>
+                                <td class="px-4 py-3 font-medium text-slate-900">
+                                    <a href="products/detail.php?id=<?= (int)$it['id'] ?>" class="hover:text-indigo-600"><?= htmlspecialchars($it['name']) ?></a>
+                                </td>
+                                <td class="px-4 py-3 text-right">฿<?= number_format($it['price'], 2) ?></td>
+                                <td class="px-4 py-3">
+                                    <div class="flex items-center justify-center gap-2">
+                                        <form method="POST" class="inline">
+                                            <input type="hidden" name="action" value="decrease">
+                                            <input type="hidden" name="product_id" value="<?= (int)$it['id'] ?>">
+                                            <button type="submit" class="w-7 h-7 rounded bg-slate-200 hover:bg-slate-300 font-bold">-</button>
+                                        </form>
+                                        <span class="w-8 text-center font-medium"><?= (int)$it['qty'] ?></span>
+                                        <form method="POST" class="inline">
+                                            <input type="hidden" name="action" value="increase">
+                                            <input type="hidden" name="product_id" value="<?= (int)$it['id'] ?>">
+                                            <button type="submit" class="w-7 h-7 rounded bg-slate-200 hover:bg-slate-300 font-bold">+</button>
+                                        </form>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3 text-right font-semibold">฿<?= number_format($it['subtotal'], 2) ?></td>
+                                <td class="px-4 py-3 text-right">
+                                    <form method="POST" class="inline">
+                                        <input type="hidden" name="action" value="remove">
+                                        <input type="hidden" name="product_id" value="<?= (int)$it['id'] ?>">
+                                        <button type="submit" class="px-2.5 py-1 rounded bg-rose-100 text-rose-700 hover:bg-rose-200 text-xs font-medium">ลบ</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+            <div class="p-6 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div class="text-lg font-bold text-slate-900">ยอดรวมทั้งหมด: <span class="text-indigo-600">฿<?= number_format($total, 2) ?></span></div>
+                <a href="checkout.php" class="px-6 py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 text-center">
+                    ดำเนินการสั่งซื้อและชำระเงิน →
+                </a>
+            </div>
+        <?php endif; ?>
+    </div>
+</main>
+</body>
 </html>
