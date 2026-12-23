@@ -84,3 +84,16 @@ dialog{margin:auto;border:2px solid var(--ink);padding:1.5rem;width:min(92vw,420
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem} .card{padding:.6rem}
   .top{position:static} .search select{max-width:6.5rem}
 }
+
+/* โทนมืด + น้ำเงิน + มุมโค้ง */
+:root{--ink:#e8edfb;--mute:#9aa6c4;--line:#27314d;--tag:#1f5eff;--price:#6ea0ff;--ok:#5ed6a0;--bad:#ff8080;--soft:#0d1222}
+.top,.card,footer,table,.thumb,.pay,.msg,.cats a:hover,input,select,textarea,dialog,.btn.alt{background:#161d33}
+input:disabled,.btn:disabled{background:#222b45}
+.pay:has(:checked){background:#1c2a52;border-color:var(--tag)}
+.btn,.search button,.badge,.logo b,.cats a[aria-current]{color:#fff}
+.cats a[aria-current]:hover{background:var(--tag)}
+.btn.alt{color:var(--ink);border-color:var(--line)}
+.banner{background:linear-gradient(120deg,#1f5eff,#132a75);color:#fff}
+.card,.banner,.thumb{border-radius:20px} .btn{border-radius:99px}
+dialog{color:var(--ink)} #qrBox img{background:#fff;padding:8px}
+@media (max-width:720px){.cats a:not([aria-current]){background:#161d33}}
