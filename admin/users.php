@@ -120,7 +120,10 @@ renderAdminHeader('จัดการข้อมูลสมาชิก', 'use
                 <label class="block text-sm font-medium text-slate-700 mb-1">ตั้งรหัสผ่านใหม่ (เว้นว่างไว้หากไม่ต้องการเปลี่ยน)</label>
                 <input type="password" name="new_password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
             </div>
-            <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">บันทึกการเปลี่ยนแปลง</button>
+            <div class="flex gap-2">
+                <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">บันทึกการเปลี่ยนแปลง</button>
+                <a href="users.php" class="px-4 py-2 rounded-lg bg-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-300">ยกเลิก</a>
+            </div>
         </form>
     </div>
 <?php endif; ?>

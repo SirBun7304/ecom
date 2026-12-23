@@ -1,5 +1,6 @@
 <?php
 require_once 'config/db.php';
+require_once 'includes/store_header.php';
 
 if (!isset($_SESSION['user_id'])) {
     header('Location: auth/login.php');
@@ -46,6 +47,25 @@ if (!$items) {
 }
 
 $error = '';
+
+$pdo->exec(
+    'CREATE TABLE IF NOT EXISTS settings (
+        setting_key VARCHAR(100) PRIMARY KEY,
+        setting_value TEXT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+);
+$qrImage = '';
+$bankInfo = '';
+$stQr = $pdo->prepare("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('payment_qr_image', 'payment_bank_info')");
+$stQr->execute();
+foreach ($stQr->fetchAll(PDO::FETCH_ASSOC) as $sRow) {
+    if ($sRow['setting_key'] === 'payment_qr_image') {
+        $qrImage = (string)($sRow['setting_value'] ?? '');
+    } elseif ($sRow['setting_key'] === 'payment_bank_info') {
+        $bankInfo = (string)($sRow['setting_value'] ?? '');
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $shippingAddress = trim($_POST['shipping_address'] ?? '');
@@ -125,23 +145,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 ?>
-<!DOCTYPE html>
-<html lang="th">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ยืนยันคำสั่งซื้อ - ร้านค้าไอทีและโน้ตบุ๊ก</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
-<header class="bg-slate-900 text-white shadow">
-    <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-        <a href="index.php" class="text-lg font-bold tracking-tight">IT &amp; Notebook Shop</a>
-        <a href="cart.php" class="text-sm text-slate-300 hover:text-white">← กลับไปตะกร้าสินค้า</a>
-    </div>
-</header>
+renderStoreHead('ยืนยันคำสั่งซื้อ', '');
+renderStoreNavbar($pdo, '');
+?>
 
-<main class="max-w-4xl mx-auto px-4 py-8">
+<main class="max-w-4xl mx-auto px-4 py-8 w-full">
+    <a href="cart.php" class="inline-flex items-center text-sm font-medium text-[#0D9488] hover:underline mb-4">← กลับไปตะกร้าสินค้า</a>
     <h1 class="text-2xl font-bold text-slate-900 mb-6">ยืนยันคำสั่งซื้อและชำระเงิน</h1>
 
     <?php if ($error): ?>
@@ -171,7 +180,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </tbody>
         </table>
         <div class="mt-4 pt-4 border-t border-slate-200 text-right text-lg font-bold">
-            ยอดชำระสุทธิ: <span class="text-indigo-600">฿<?= number_format($total, 2) ?></span>
+            ยอดชำระสุทธิ: <span class="font-num text-[#0D9488]">฿<?= number_format($total, 2) ?></span>
         </div>
     </div>
 
@@ -204,11 +213,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <div id="qrBox" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/50 p-5 space-y-4">
             <div class="flex flex-col sm:flex-row items-center gap-5">
-                <img src="https://promptpay.io/0812345678/<?= number_format($total, 2, '.', '') ?>.png"
-                     alt="QR PromptPay" class="w-40 h-40 rounded-lg border bg-white p-1">
-                <div class="text-sm space-y-1">
-                    <p class="font-semibold text-slate-900">สแกน QR Code พร้อมเพย์เพื่อชำระเงิน</p>
+                <?php if ($qrImage !== '' && file_exists(__DIR__ . '/uploads/qr/' . $qrImage)): ?>
+                    <img src="uploads/qr/<?= htmlspecialchars($qrImage) ?>"
+                         alt="QR Code ชำระเงิน" class="w-44 h-44 object-contain rounded-lg border bg-white p-1">
+                <?php else: ?>
+                    <img src="https://promptpay.io/0812345678/<?= number_format($total, 2, '.', '') ?>.png"
+                         alt="QR PromptPay" class="w-44 h-44 rounded-lg border bg-white p-1">
+                <?php endif; ?>
+                <div class="text-sm space-y-1.5">
+                    <p class="font-semibold text-slate-900">สแกน QR Code เพื่อชำระเงิน</p>
                     <p class="text-slate-600">ยอดที่ต้องชำระ: <span class="font-bold text-indigo-600">฿<?= number_format($total, 2) ?></span></p>
+                    <?php if ($bankInfo !== ''): ?>
+                        <p class="text-slate-700 whitespace-pre-line bg-white/80 rounded-lg p-2.5 border border-indigo-100 text-xs"><?= htmlspecialchars($bankInfo) ?></p>
+                    <?php endif; ?>
                     <p class="text-xs text-slate-500">หลังโอนเงินเรียบร้อยแล้ว กรุณาอัปโหลดรูปสลิปด้านล่าง</p>
                 </div>
             </div>
@@ -218,9 +235,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         </div>
 
-        <button type="submit" class="w-full py-3 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition">
-            ยืนยันการสั่งซื้อ
-        </button>
+        <div class="flex flex-col sm:flex-row gap-3">
+            <a href="cart.php" class="sm:w-1/3 py-3 rounded-lg bg-slate-200 text-slate-700 font-semibold hover:bg-slate-300 text-center transition">
+                ยกเลิก / กลับตะกร้า
+            </a>
+            <button type="submit" class="sm:w-2/3 py-3 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white font-semibold transition">
+                ยืนยันการสั่งซื้อ
+            </button>
+        </div>
     </form>
 </main>
 
@@ -234,5 +256,4 @@ function toggleQR(show) {
     }
 }
 </script>
-</body>
-</html>
+<?php renderStoreFooter(); ?>

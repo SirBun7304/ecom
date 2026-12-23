@@ -33,77 +33,60 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 ?>
 <!DOCTYPE html>
 <html lang="th">
-
 <head>
     <meta charset="UTF-8">
-    <title>สมัครสมาชิก</title>
-    <style>
-        body {
-            font-family: sans-serif;
-            background: #f4f5f7;
-            display: flex;
-            justify-content: center;
-            padding: 40px;
-        }
-
-        .box {
-            background: #fff;
-            padding: 24px;
-            border-radius: 8px;
-            width: 380px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
-        }
-
-        input,
-        textarea,
-        button {
-            width: 100%;
-            padding: 10px;
-            margin-top: 8px;
-            margin-bottom: 14px;
-            box-sizing: border-box;
-        }
-
-        button {
-            background: #111827;
-            color: #fff;
-            border: 0;
-            border-radius: 6px;
-            cursor: pointer;
-        }
-
-        .err {
-            color: #b91c1c;
-            margin-bottom: 12px;
-        }
-
-        .ok {
-            color: #15803d;
-            margin-bottom: 12px;
-        }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>สมัครสมาชิก - ComSpec Store</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>body { font-family: 'IBM Plex Sans Thai', system-ui, sans-serif; }</style>
 </head>
-
-<body>
-    <div class="box">
-        <h2>สมัครสมาชิก</h2>
-        <?php if ($error): ?><div class="err"><?= htmlspecialchars($error) ?></div><?php endif; ?>
-        <?php if ($success): ?><div class="ok"><?= htmlspecialchars($success) ?></div><?php endif; ?>
-        <form method="POST">
-            <label>ชื่อ-นามสกุล</label>
-            <input type="text" name="name" required>
-            <label>อีเมล</label>
-            <input type="email" name="email" required>
-            <label>รหัสผ่าน</label>
-            <input type="password" name="password" required>
-            <label>เบอร์โทร</label>
-            <input type="text" name="phone">
-            <label>ที่อยู่จัดส่ง</label>
-            <textarea name="address" rows="2"></textarea>
-            <button type="submit">สมัครสมาชิก</button>
+<body class="bg-[#F6F7F9] text-slate-900 min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm w-full max-w-md p-6 sm:p-8 space-y-5">
+        <div class="flex items-center justify-between">
+            <a href="../index.php" class="text-sm font-medium text-[#0D9488] hover:underline">← กลับหน้าหลัก</a>
+            <span class="text-xs font-semibold px-2.5 py-1 rounded bg-slate-100 text-slate-700">ComSpec Store</span>
+        </div>
+        <div>
+            <h1 class="text-2xl font-bold text-slate-900">สมัครสมาชิก</h1>
+            <p class="text-sm text-slate-500 mt-1">สร้างบัญชีเพื่อสั่งซื้อคอมพิวเตอร์และอุปกรณ์ไอที</p>
+        </div>
+        <?php if ($error): ?>
+            <div class="rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-rose-700 text-sm"><?= htmlspecialchars($error) ?></div>
+        <?php endif; ?>
+        <?php if ($success): ?>
+            <div class="rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-emerald-700 text-sm"><?= htmlspecialchars($success) ?></div>
+        <?php endif; ?>
+        <form method="POST" class="space-y-3.5">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">ชื่อ-นามสกุล</label>
+                <input type="text" name="name" required class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D9488]">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">อีเมล</label>
+                <input type="email" name="email" required class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D9488]">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">รหัสผ่าน</label>
+                <input type="password" name="password" required class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D9488]">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">เบอร์โทร</label>
+                <input type="text" name="phone" class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D9488]">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">ที่อยู่จัดส่ง</label>
+                <textarea name="address" rows="2" class="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D9488]"></textarea>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-semibold transition">
+                สมัครสมาชิก
+            </button>
         </form>
-        <a href="login.php">มีบัญชีอยู่แล้ว? เข้าสู่ระบบ</a>
+        <p class="text-sm text-center text-slate-600 pt-2 border-t border-slate-100">
+            มีบัญชีอยู่แล้ว? <a href="login.php" class="text-[#0D9488] font-semibold hover:underline">เข้าสู่ระบบ</a>
+        </p>
     </div>
 </body>
-
 </html>

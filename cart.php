@@ -1,5 +1,20 @@
 <?php
 require_once 'config/db.php';
+require_once 'includes/store_header.php';
+
+if (!isset($_SESSION['user_id'])) {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && (($_POST['ajax'] ?? '') === '1')) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'ok' => false,
+            'requireAuth' => true,
+            'message' => 'กรุณาเข้าสู่ระบบหรือสมัครสมาชิกก่อนเพิ่มสินค้าลงตะกร้า',
+        ]);
+        exit;
+    }
+    header('Location: auth/login.php');
+    exit;
+}
 
 if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
     $_SESSION['cart'] = [];
@@ -13,20 +28,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $productId = (int)($_POST['product_id'] ?? 0);
 
     if ($action === 'add' && $productId > 0) {
+        $isAjax = (($_POST['ajax'] ?? '') === '1');
         $qty = max(1, (int)($_POST['qty'] ?? 1));
         $stmt = $pdo->prepare('SELECT id, name, stock FROM products WHERE id = ? LIMIT 1');
         $stmt->execute([$productId]);
         $prod = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if (!$prod) {
-            $_SESSION['cart_flash_err'] = 'ไม่พบสินค้าที่ต้องการเพิ่ม';
+            $errMsg = 'ไม่พบสินค้าที่ต้องการเพิ่ม';
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['ok' => false, 'message' => $errMsg]);
+                exit;
+            }
+            $_SESSION['cart_flash_err'] = $errMsg;
         } elseif ((int)$prod['stock'] <= 0) {
-            $_SESSION['cart_flash_err'] = 'สินค้า "' . $prod['name'] . '" หมดสต็อก';
+            $errMsg = 'สินค้า "' . $prod['name'] . '" หมดสต็อก';
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['ok' => false, 'message' => $errMsg]);
+                exit;
+            }
+            $_SESSION['cart_flash_err'] = $errMsg;
         } else {
             $current = (int)($_SESSION['cart'][$productId] ?? 0);
             $newQty = min((int)$prod['stock'], $current + $qty);
             $_SESSION['cart'][$productId] = $newQty;
-            $_SESSION['cart_flash_ok'] = 'เพิ่ม "' . $prod['name'] . '" ลงตะกร้าแล้ว (' . $newQty . ' ชิ้น)';
+            $okMsg = 'เพิ่ม "' . $prod['name'] . '" ลงตะกร้าแล้ว (' . $newQty . ' ชิ้น)';
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode([
+                    'ok' => true,
+                    'message' => $okMsg,
+                    'productName' => $prod['name'],
+                    'qtyAdded' => $qty,
+                    'itemQty' => $newQty,
+                    'cartCount' => array_sum($_SESSION['cart']),
+                ]);
+                exit;
+            }
+            $_SESSION['cart_flash_ok'] = $okMsg;
         }
         header('Location: cart.php');
         exit;
@@ -122,36 +163,12 @@ if (!empty($_SESSION['cart'])) {
     }
 }
 
-$cartCount = array_sum($_SESSION['cart']);
+renderStoreHead('ตะกร้าสินค้า', '');
+renderStoreNavbar($pdo, '');
 ?>
-<!DOCTYPE html>
-<html lang="th">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ตะกร้าสินค้า - ร้านค้าไอทีและโน้ตบุ๊ก</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
-<header class="bg-slate-900 text-white shadow">
-    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
-        <a href="index.php" class="text-lg font-bold tracking-tight">IT &amp; Notebook Shop</a>
-        <nav class="flex flex-wrap items-center gap-4 text-sm">
-            <a href="index.php" class="text-slate-300 hover:text-white">หน้าหลัก</a>
-            <a href="cart.php" class="text-white font-semibold">ตะกร้าสินค้า (<?= (int)$cartCount ?>)</a>
-            <?php if (isset($_SESSION['user_id'])): ?>
-                <a href="orders.php" class="text-slate-300 hover:text-white">คำสั่งซื้อของฉัน</a>
-                <a href="profile.php" class="text-slate-300 hover:text-white">โปรไฟล์</a>
-                <a href="auth/logout.php" class="text-rose-300 hover:text-rose-200">ออกจากระบบ</a>
-            <?php else: ?>
-                <a href="auth/login.php" class="text-slate-300 hover:text-white">เข้าสู่ระบบ</a>
-            <?php endif; ?>
-        </nav>
-    </div>
-</header>
 
-<main class="max-w-5xl mx-auto px-4 py-8">
-    <a href="index.php" class="inline-flex items-center text-sm text-indigo-600 hover:text-indigo-800 mb-4">← เลือกซื้อสินค้าเพิ่มเติม</a>
+<main class="max-w-5xl mx-auto px-4 py-8 w-full">
+    <a href="index.php" class="inline-flex items-center text-sm font-medium text-[#0D9488] hover:underline mb-4">← เลือกซื้อสินค้าเพิ่มเติม</a>
     <h1 class="text-2xl font-bold text-slate-900 mb-6">ตะกร้าสินค้า</h1>
 
     <?php if ($flashOk): ?>
@@ -164,7 +181,7 @@ $cartCount = array_sum($_SESSION['cart']);
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <?php if (!$items): ?>
             <div class="p-8 text-center text-slate-500 text-sm">
-                ยังไม่มีสินค้าในตะกร้า <a href="index.php" class="text-indigo-600 font-medium hover:underline">ไปเลือกซื้อสินค้า</a>
+                ยังไม่มีสินค้าในตะกร้า <a href="index.php" class="text-[#0D9488] font-medium hover:underline">ไปเลือกซื้อสินค้า</a>
             </div>
         <?php else: ?>
             <div class="overflow-x-auto">
@@ -182,9 +199,9 @@ $cartCount = array_sum($_SESSION['cart']);
                         <?php foreach ($items as $it): ?>
                             <tr>
                                 <td class="px-4 py-3 font-medium text-slate-900">
-                                    <a href="products/detail.php?id=<?= (int)$it['id'] ?>" class="hover:text-indigo-600"><?= htmlspecialchars($it['name']) ?></a>
+                                    <a href="products/detail.php?id=<?= (int)$it['id'] ?>" class="hover:text-[#0D9488]"><?= htmlspecialchars($it['name']) ?></a>
                                 </td>
-                                <td class="px-4 py-3 text-right">฿<?= number_format($it['price'], 2) ?></td>
+                                <td class="px-4 py-3 text-right font-num">฿<?= number_format($it['price'], 2) ?></td>
                                 <td class="px-4 py-3">
                                     <div class="flex items-center justify-center gap-2">
                                         <form method="POST" class="inline">
@@ -192,7 +209,7 @@ $cartCount = array_sum($_SESSION['cart']);
                                             <input type="hidden" name="product_id" value="<?= (int)$it['id'] ?>">
                                             <button type="submit" class="w-7 h-7 rounded bg-slate-200 hover:bg-slate-300 font-bold">-</button>
                                         </form>
-                                        <span class="w-8 text-center font-medium"><?= (int)$it['qty'] ?></span>
+                                        <span class="w-8 text-center font-num font-medium"><?= (int)$it['qty'] ?></span>
                                         <form method="POST" class="inline">
                                             <input type="hidden" name="action" value="increase">
                                             <input type="hidden" name="product_id" value="<?= (int)$it['id'] ?>">
@@ -200,7 +217,7 @@ $cartCount = array_sum($_SESSION['cart']);
                                         </form>
                                     </div>
                                 </td>
-                                <td class="px-4 py-3 text-right font-semibold">฿<?= number_format($it['subtotal'], 2) ?></td>
+                                <td class="px-4 py-3 text-right font-num font-semibold">฿<?= number_format($it['subtotal'], 2) ?></td>
                                 <td class="px-4 py-3 text-right">
                                     <form method="POST" class="inline">
                                         <input type="hidden" name="action" value="remove">
@@ -214,13 +231,12 @@ $cartCount = array_sum($_SESSION['cart']);
                 </table>
             </div>
             <div class="p-6 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div class="text-lg font-bold text-slate-900">ยอดรวมทั้งหมด: <span class="text-indigo-600">฿<?= number_format($total, 2) ?></span></div>
-                <a href="checkout.php" class="px-6 py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 text-center">
-                    ดำเนินการสั่งซื้อและชำระเงิน →
+                <div class="text-lg font-bold text-slate-900">ยอดรวมทั้งหมด: <span class="font-num text-[#0D9488]">฿<?= number_format($total, 2) ?></span></div>
+                <a href="checkout.php" class="px-6 py-2.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-semibold text-center transition">
+                    ดำเนินการสั่งซื้อและชำระเงิน
                 </a>
             </div>
         <?php endif; ?>
     </div>
 </main>
-</body>
-</html>
+<?php renderStoreFooter(); ?>

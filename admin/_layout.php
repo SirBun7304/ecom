@@ -36,9 +36,6 @@ function renderAdminHeader(string $pageTitle, string $activeMenu): void
             <?php endforeach; ?>
         </nav>
         <div class="p-3 border-t border-slate-800 space-y-1">
-            <a href="../index.php" class="block px-3.5 py-2 rounded-lg text-sm text-slate-300 hover:bg-slate-800 hover:text-white">
-                ดูหน้าร้านค้า
-            </a>
             <a href="../auth/logout.php" class="block px-3.5 py-2 rounded-lg text-sm text-rose-300 hover:bg-rose-950/60 hover:text-rose-200">
                 ออกจากระบบ
             </a>
@@ -46,7 +43,14 @@ function renderAdminHeader(string $pageTitle, string $activeMenu): void
     </aside>
     <main class="flex-1 p-5 md:p-8 overflow-x-hidden">
         <div class="max-w-7xl mx-auto">
-            <h1 class="text-2xl font-bold text-slate-900 mb-6"><?= e($pageTitle) ?></h1>
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+                <h1 class="text-2xl font-bold text-slate-900"><?= e($pageTitle) ?></h1>
+                <?php if ($activeMenu !== 'dashboard'): ?>
+                    <a href="index.php" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition">
+                        ← กลับแดชบอร์ด
+                    </a>
+                <?php endif; ?>
+            </div>
 <?php
 }
 

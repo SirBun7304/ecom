@@ -2,19 +2,93 @@
 require_once __DIR__ . '/_auth.php';
 require_once __DIR__ . '/_layout.php';
 
+$pdo->exec(
+    'CREATE TABLE IF NOT EXISTS settings (
+        setting_key VARCHAR(100) PRIMARY KEY,
+        setting_value TEXT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+);
+
+function getSetting(PDO $pdo, string $key, string $default = ''): string
+{
+    $st = $pdo->prepare('SELECT setting_value FROM settings WHERE setting_key = ? LIMIT 1');
+    $st->execute([$key]);
+    $val = $st->fetchColumn();
+    return $val !== false && $val !== null ? (string)$val : $default;
+}
+
+function setSetting(PDO $pdo, string $key, ?string $value): void
+{
+    $st = $pdo->prepare(
+        'INSERT INTO settings (setting_key, setting_value) VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)'
+    );
+    $st->execute([$key, $value]);
+}
+
 $msg = '';
+$err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $orderId = (int)($_POST['order_id'] ?? 0);
-    $paymentStatus = $_POST['payment_status'] ?? '';
-    if ($orderId > 0 && in_array($paymentStatus, ['pending', 'paid', 'rejected'], true)) {
-        $upd = $pdo->prepare('UPDATE orders SET payment_status = ? WHERE id = ?');
-        $upd->execute([$paymentStatus, $orderId]);
-        if ($paymentStatus === 'paid') {
-            $pdo->prepare("UPDATE orders SET order_status = 'confirmed' WHERE id = ? AND order_status = 'pending'")->execute([$orderId]);
+    $action = $_POST['action'] ?? 'update_payment';
+
+    if ($action === 'save_qr') {
+        $bankInfo = trim($_POST['payment_bank_info'] ?? '');
+        setSetting($pdo, 'payment_bank_info', $bankInfo);
+
+        if (isset($_POST['remove_qr']) && $_POST['remove_qr'] === '1') {
+            $oldQr = getSetting($pdo, 'payment_qr_image');
+            if ($oldQr !== '' && file_exists(__DIR__ . '/../uploads/qr/' . $oldQr)) {
+                @unlink(__DIR__ . '/../uploads/qr/' . $oldQr);
+            }
+            setSetting($pdo, 'payment_qr_image', '');
+            $msg = 'ลบภาพ QR Code ของร้านแล้ว';
+        } elseif (isset($_FILES['qr_image']) && $_FILES['qr_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+            if ($_FILES['qr_image']['error'] !== UPLOAD_ERR_OK) {
+                $err = 'อัปโหลดรูป QR Code ไม่สำเร็จ';
+            } else {
+                $ext = strtolower(pathinfo($_FILES['qr_image']['name'], PATHINFO_EXTENSION));
+                if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                    $err = 'รองรับเฉพาะไฟล์รูปภาพ JPG, JPEG, PNG หรือ WEBP';
+                } elseif ($_FILES['qr_image']['size'] > 5 * 1024 * 1024) {
+                    $err = 'ขนาดไฟล์ QR Code ต้องไม่เกิน 5MB';
+                } else {
+                    $qrDir = __DIR__ . '/../uploads/qr/';
+                    if (!is_dir($qrDir)) {
+                        mkdir($qrDir, 0777, true);
+                    }
+                    $filename = 'shop_qr_' . time() . '.' . $ext;
+                    if (move_uploaded_file($_FILES['qr_image']['tmp_name'], $qrDir . $filename)) {
+                        $oldQr = getSetting($pdo, 'payment_qr_image');
+                        if ($oldQr !== '' && file_exists($qrDir . $oldQr)) {
+                            @unlink($qrDir . $oldQr);
+                        }
+                        setSetting($pdo, 'payment_qr_image', $filename);
+                        $msg = 'อัปเดตภาพ QR Code ของร้านเรียบร้อยแล้ว';
+                    } else {
+                        $err = 'ไม่สามารถบันทึกไฟล์ QR Code ได้';
+                    }
+                }
+            }
+        } else {
+            $msg = 'บันทึกข้อมูลบัญชีรับเงินเรียบร้อยแล้ว';
         }
-        $msg = 'อัปเดตสถานะการชำระเงินของคำสั่งซื้อ #' . $orderId . ' เรียบร้อยแล้ว';
+    } else {
+        $orderId = (int)($_POST['order_id'] ?? 0);
+        $paymentStatus = $_POST['payment_status'] ?? '';
+        if ($orderId > 0 && in_array($paymentStatus, ['pending', 'paid', 'rejected'], true)) {
+            $upd = $pdo->prepare('UPDATE orders SET payment_status = ? WHERE id = ?');
+            $upd->execute([$paymentStatus, $orderId]);
+            if ($paymentStatus === 'paid') {
+                $pdo->prepare("UPDATE orders SET order_status = 'confirmed' WHERE id = ? AND order_status = 'pending'")->execute([$orderId]);
+            }
+            $msg = 'อัปเดตสถานะการชำระเงินของคำสั่งซื้อ #' . $orderId . ' เรียบร้อยแล้ว';
+        }
     }
 }
+
+$qrImage = getSetting($pdo, 'payment_qr_image');
+$bankInfo = getSetting($pdo, 'payment_bank_info');
 
 $methodFilter = $_GET['method'] ?? '';
 $statusFilter = $_GET['payment_status'] ?? '';
@@ -43,6 +117,42 @@ renderAdminHeader('จัดการข้อมูลการชำระเ�
 <?php if ($msg): ?>
     <div class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-emerald-800 text-sm"><?= e($msg) ?></div>
 <?php endif; ?>
+<?php if ($err): ?>
+    <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-rose-800 text-sm"><?= e($err) ?></div>
+<?php endif; ?>
+
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 mb-6">
+    <h2 class="text-lg font-semibold text-slate-900 mb-4">ตั้งค่า QR Code รับเงินของร้าน</h2>
+    <form method="POST" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+        <input type="hidden" name="action" value="save_qr">
+        <div class="flex flex-col items-center justify-center bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <?php if ($qrImage !== '' && file_exists(__DIR__ . '/../uploads/qr/' . $qrImage)): ?>
+                <img src="../uploads/qr/<?= e($qrImage) ?>" alt="QR Code ร้านค้า" class="w-44 h-44 object-contain rounded-lg bg-white border p-1">
+                <label class="mt-3 inline-flex items-center gap-1.5 text-xs text-rose-600 cursor-pointer">
+                    <input type="checkbox" name="remove_qr" value="1"> ลบรูป QR Code นี้
+                </label>
+            <?php else: ?>
+                <div class="w-44 h-44 flex items-center justify-center text-xs text-slate-400 text-center border border-dashed border-slate-300 rounded-lg bg-white p-3">
+                    ยังไม่ได้อัปโหลด QR Code ของร้าน
+                </div>
+            <?php endif; ?>
+        </div>
+        <div class="md:col-span-2 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">อัปโหลดรูปภาพ QR Code ของคุณ (JPG, PNG, WEBP)</label>
+                <input type="file" name="qr_image" accept=".jpg,.jpeg,.png,.webp" class="block w-full text-sm text-slate-600">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">รายละเอียดบัญชี / ชื่อบัญชีรับเงิน (แสดงให้ลูกค้าเห็น)</label>
+                <textarea name="payment_bank_info" rows="3" placeholder="เช่น ธนาคารกสิกรไทย 123-4-56789-0 ชื่อบัญชี บจก. ไอทีช็อป"
+                          class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"><?= e($bankInfo) ?></textarea>
+            </div>
+            <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">
+                บันทึกการตั้งค่า QR Code
+            </button>
+        </div>
+    </form>
+</div>
 
 <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

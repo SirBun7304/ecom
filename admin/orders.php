@@ -8,9 +8,11 @@ $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $orderId = (int)($_POST['order_id'] ?? 0);
     $newStatus = $_POST['order_status'] ?? '';
-    $allowed = ['pending', 'confirmed', 'shipped', 'cancelled'];
+    $newPaymentStatus = $_POST['payment_status'] ?? '';
+    $allowedOrder = ['pending', 'confirmed', 'shipped', 'cancelled'];
+    $allowedPay = ['pending', 'paid', 'rejected'];
 
-    if ($orderId > 0 && in_array($newStatus, $allowed, true)) {
+    if ($orderId > 0 && in_array($newStatus, $allowedOrder, true)) {
         try {
             $pdo->beginTransaction();
             $st = $pdo->prepare('SELECT order_status FROM orders WHERE id = ? FOR UPDATE');
@@ -33,10 +35,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            $upd = $pdo->prepare('UPDATE orders SET order_status = ? WHERE id = ?');
-            $upd->execute([$newStatus, $orderId]);
+            if (in_array($newPaymentStatus, $allowedPay, true)) {
+                $upd = $pdo->prepare('UPDATE orders SET order_status = ?, payment_status = ? WHERE id = ?');
+                $upd->execute([$newStatus, $newPaymentStatus, $orderId]);
+            } else {
+                $upd = $pdo->prepare('UPDATE orders SET order_status = ? WHERE id = ?');
+                $upd->execute([$newStatus, $orderId]);
+            }
             $pdo->commit();
-            $msg = 'อัปเดตสถานะคำสั่งซื้อ #' . $orderId . ' เรียบร้อยแล้ว';
+            $msg = 'อัปเดตสถานะคำสั่งซื้อและการชำระเงิน #' . $orderId . ' เรียบร้อยแล้ว';
         } catch (Throwable $e) {
             $pdo->rollBack();
             $err = $e->getMessage();
@@ -46,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $statusFilter = $_GET['status'] ?? '';
 $methodFilter = $_GET['method'] ?? '';
+$payFilter = $_GET['payment_status'] ?? '';
 
 $sql = 'SELECT o.*, u.name AS customer_name, u.email AS customer_email, u.phone AS customer_phone
         FROM orders o
@@ -59,6 +67,10 @@ if (in_array($statusFilter, ['pending', 'confirmed', 'shipped', 'cancelled'], tr
 if (in_array($methodFilter, ['COD', 'QR'], true)) {
     $sql .= ' AND o.payment_method = ?';
     $params[] = $methodFilter;
+}
+if (in_array($payFilter, ['pending', 'paid', 'rejected'], true)) {
+    $sql .= ' AND o.payment_status = ?';
+    $params[] = $payFilter;
 }
 $sql .= ' ORDER BY o.id DESC';
 $stmt = $pdo->prepare($sql);
@@ -157,6 +169,12 @@ renderAdminHeader('ตรวจสอบและจัดการคำสั�
                 <option value="COD" <?= $methodFilter === 'COD' ? 'selected' : '' ?>>COD</option>
                 <option value="QR" <?= $methodFilter === 'QR' ? 'selected' : '' ?>>QR Code</option>
             </select>
+            <select name="payment_status" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
+                <option value="">ทุกสถานะชำระเงิน</option>
+                <option value="pending" <?= $payFilter === 'pending' ? 'selected' : '' ?>>รอตรวจสอบ</option>
+                <option value="paid" <?= $payFilter === 'paid' ? 'selected' : '' ?>>ชำระแล้ว</option>
+                <option value="rejected" <?= $payFilter === 'rejected' ? 'selected' : '' ?>>ไม่ผ่าน/ปฏิเสธ</option>
+            </select>
             <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-800 text-white text-sm">กรอง</button>
         </form>
     </div>
@@ -167,10 +185,10 @@ renderAdminHeader('ตรวจสอบและจัดการคำสั�
                     <th class="px-4 py-3">เลขที่</th>
                     <th class="px-4 py-3">ลูกค้า</th>
                     <th class="px-4 py-3">ยอดรวม</th>
-                    <th class="px-4 py-3">วิธีชำระ</th>
+                    <th class="px-4 py-3">วิธีชำระ / สลิป</th>
                     <th class="px-4 py-3">สถานะชำระเงิน</th>
                     <th class="px-4 py-3">สถานะคำสั่งซื้อ</th>
-                    <th class="px-4 py-3 text-right">อัปเดตสถานะ</th>
+                    <th class="px-4 py-3 text-right">ตรวจสอบ / อัปเดตสถานะ</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -186,17 +204,27 @@ renderAdminHeader('ตรวจสอบและจัดการคำสั�
                             </td>
                             <td class="px-4 py-3"><?= e($o['customer_name']) ?></td>
                             <td class="px-4 py-3 font-medium">฿<?= number_format((float)$o['total_price'], 2) ?></td>
-                            <td class="px-4 py-3"><?= e($o['payment_method']) ?></td>
+                            <td class="px-4 py-3">
+                                <span class="font-medium"><?= e($o['payment_method']) ?></span>
+                                <?php if (!empty($o['payment_slip'])): ?>
+                                    <a href="../uploads/slips/<?= e($o['payment_slip']) ?>" target="_blank" class="block text-xs text-indigo-600 hover:underline">ดูสลิป ↗</a>
+                                <?php endif; ?>
+                            </td>
                             <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium <?= $pCls ?>"><?= e($pText) ?></span></td>
                             <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium <?= $oCls ?>"><?= e($oText) ?></span></td>
                             <td class="px-4 py-3 text-right">
-                                <form method="POST" class="inline-flex items-center gap-1.5">
+                                <form method="POST" class="inline-flex flex-wrap items-center justify-end gap-1.5">
                                     <input type="hidden" name="order_id" value="<?= (int)$o['id'] ?>">
-                                    <select name="order_status" class="rounded border border-slate-300 px-2 py-1 text-xs">
-                                        <option value="pending" <?= $o['order_status'] === 'pending' ? 'selected' : '' ?>>รอดำเนินการ</option>
-                                        <option value="confirmed" <?= $o['order_status'] === 'confirmed' ? 'selected' : '' ?>>ยืนยันคำสั่งซื้อ</option>
-                                        <option value="shipped" <?= $o['order_status'] === 'shipped' ? 'selected' : '' ?>>จัดส่งแล้ว</option>
-                                        <option value="cancelled" <?= $o['order_status'] === 'cancelled' ? 'selected' : '' ?>>ยกเลิก</option>
+                                    <select name="payment_status" title="สถานะชำระเงิน" class="rounded border border-slate-300 px-2 py-1 text-xs">
+                                        <option value="pending" <?= $o['payment_status'] === 'pending' ? 'selected' : '' ?>>ชำระ: รอตรวจสอบ</option>
+                                        <option value="paid" <?= $o['payment_status'] === 'paid' ? 'selected' : '' ?>>ชำระ: ชำระแล้ว</option>
+                                        <option value="rejected" <?= $o['payment_status'] === 'rejected' ? 'selected' : '' ?>>ชำระ: ปฏิเสธ</option>
+                                    </select>
+                                    <select name="order_status" title="สถานะคำสั่งซื้อ" class="rounded border border-slate-300 px-2 py-1 text-xs">
+                                        <option value="pending" <?= $o['order_status'] === 'pending' ? 'selected' : '' ?>>ออเดอร์: รอดำเนินการ</option>
+                                        <option value="confirmed" <?= $o['order_status'] === 'confirmed' ? 'selected' : '' ?>>ออเดอร์: ยืนยันแล้ว</option>
+                                        <option value="shipped" <?= $o['order_status'] === 'shipped' ? 'selected' : '' ?>>ออเดอร์: จัดส่งแล้ว</option>
+                                        <option value="cancelled" <?= $o['order_status'] === 'cancelled' ? 'selected' : '' ?>>ออเดอร์: ยกเลิก</option>
                                     </select>
                                     <button type="submit" class="px-2.5 py-1 rounded bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700">บันทึก</button>
                                 </form>

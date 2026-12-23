@@ -1,5 +1,6 @@
 <?php
 require_once 'config/db.php';
+require_once 'includes/store_header.php';
 
 if (!isset($_SESSION['user_id'])) {
     header('Location: auth/login.php');
@@ -91,32 +92,12 @@ function userPaymentBadge(string $status): array
     };
 }
 
-$cartCount = !empty($_SESSION['cart']) && is_array($_SESSION['cart']) ? array_sum($_SESSION['cart']) : 0;
+renderStoreHead('ประวัติคำสั่งซื้อ', '');
+renderStoreNavbar($pdo, '');
 ?>
-<!DOCTYPE html>
-<html lang="th">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ประวัติคำสั่งซื้อ - ร้านค้าไอทีและโน้ตบุ๊ก</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-</head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
-<header class="bg-slate-900 text-white shadow">
-    <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
-        <a href="index.php" class="text-lg font-bold tracking-tight">IT &amp; Notebook Shop</a>
-        <nav class="flex flex-wrap items-center gap-4 text-sm">
-            <a href="index.php" class="text-slate-300 hover:text-white">หน้าหลัก</a>
-            <a href="cart.php" class="text-slate-300 hover:text-white">ตะกร้าสินค้า (<?= (int)$cartCount ?>)</a>
-            <a href="orders.php" class="text-white font-semibold">คำสั่งซื้อของฉัน</a>
-            <a href="profile.php" class="text-slate-300 hover:text-white">โปรไฟล์</a>
-            <a href="auth/logout.php" class="text-rose-300 hover:text-rose-200">ออกจากระบบ</a>
-        </nav>
-    </div>
-</header>
 
-<main class="max-w-6xl mx-auto px-4 py-8">
-    <a href="index.php" class="inline-flex items-center text-sm text-indigo-600 hover:text-indigo-800 mb-4">← กลับหน้าหลัก</a>
+<main class="max-w-6xl mx-auto px-4 py-8 w-full">
+    <a href="index.php" class="inline-flex items-center text-sm font-medium text-[#0D9488] hover:underline mb-4">← กลับหน้าหลัก</a>
     <h1 class="text-2xl font-bold text-slate-900 mb-6">รายการคำสั่งซื้อและสถานะการชำระเงิน</h1>
 
     <?php if ($createdId > 0): ?>
@@ -214,5 +195,4 @@ $cartCount = !empty($_SESSION['cart']) && is_array($_SESSION['cart']) ? array_su
         <?php endif; ?>
     </div>
 </main>
-</body>
-</html>
+<?php renderStoreFooter(); ?>
