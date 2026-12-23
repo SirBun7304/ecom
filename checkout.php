@@ -55,12 +55,21 @@ $pdo->exec(
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
 );
+$qrMode = 'promptpay';
+$promptpayNumber = '0812345678';
 $qrImage = '';
 $bankInfo = '';
-$stQr = $pdo->prepare("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('payment_qr_image', 'payment_bank_info')");
+$stQr = $pdo->prepare("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('payment_qr_mode', 'promptpay_number', 'payment_qr_image', 'payment_bank_info')");
 $stQr->execute();
 foreach ($stQr->fetchAll(PDO::FETCH_ASSOC) as $sRow) {
-    if ($sRow['setting_key'] === 'payment_qr_image') {
+    if ($sRow['setting_key'] === 'payment_qr_mode') {
+        $qrMode = (string)($sRow['setting_value'] ?? 'promptpay');
+    } elseif ($sRow['setting_key'] === 'promptpay_number') {
+        $val = preg_replace('/\D+/', '', (string)($sRow['setting_value'] ?? ''));
+        if ($val !== '') {
+            $promptpayNumber = $val;
+        }
+    } elseif ($sRow['setting_key'] === 'payment_qr_image') {
         $qrImage = (string)($sRow['setting_value'] ?? '');
     } elseif ($sRow['setting_key'] === 'payment_bank_info') {
         $bankInfo = (string)($sRow['setting_value'] ?? '');
@@ -211,18 +220,21 @@ renderStoreNavbar($pdo, '');
             </div>
         </div>
 
-        <div id="qrBox" class="hidden rounded-xl border border-indigo-200 bg-indigo-50/50 p-5 space-y-4">
+        <div id="qrBox" class="hidden rounded-xl border border-teal-200 bg-teal-50/50 p-5 space-y-4">
             <div class="flex flex-col sm:flex-row items-center gap-5">
-                <?php if ($qrImage !== '' && file_exists(__DIR__ . '/uploads/qr/' . $qrImage)): ?>
+                <?php if ($qrMode === 'upload' && $qrImage !== '' && file_exists(__DIR__ . '/uploads/qr/' . $qrImage)): ?>
                     <img src="uploads/qr/<?= htmlspecialchars($qrImage) ?>"
                          alt="QR Code ชำระเงิน" class="w-44 h-44 object-contain rounded-lg border bg-white p-1">
                 <?php else: ?>
-                    <img src="https://promptpay.io/0812345678/<?= number_format($total, 2, '.', '') ?>.png"
+                    <img src="https://promptpay.io/<?= htmlspecialchars($promptpayNumber) ?>/<?= number_format($total, 2, '.', '') ?>.png"
                          alt="QR PromptPay" class="w-44 h-44 rounded-lg border bg-white p-1">
                 <?php endif; ?>
                 <div class="text-sm space-y-1.5">
                     <p class="font-semibold text-slate-900">สแกน QR Code เพื่อชำระเงิน</p>
-                    <p class="text-slate-600">ยอดที่ต้องชำระ: <span class="font-bold text-indigo-600">฿<?= number_format($total, 2) ?></span></p>
+                    <p class="text-slate-600">ยอดที่ต้องชำระ: <span class="font-num font-bold text-[#0D9488]">฿<?= number_format($total, 2) ?></span></p>
+                    <?php if ($qrMode !== 'upload'): ?>
+                        <p class="text-xs text-slate-600">พร้อมเพย์: <span class="font-num font-semibold"><?= htmlspecialchars($promptpayNumber) ?></span></p>
+                    <?php endif; ?>
                     <?php if ($bankInfo !== ''): ?>
                         <p class="text-slate-700 whitespace-pre-line bg-white/80 rounded-lg p-2.5 border border-indigo-100 text-xs"><?= htmlspecialchars($bankInfo) ?></p>
                     <?php endif; ?>

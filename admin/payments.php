@@ -33,7 +33,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? 'update_payment';
 
     if ($action === 'save_qr') {
+        $qrMode = ($_POST['payment_qr_mode'] ?? 'promptpay') === 'upload' ? 'upload' : 'promptpay';
+        $promptpayNumber = preg_replace('/\D+/', '', trim($_POST['promptpay_number'] ?? ''));
         $bankInfo = trim($_POST['payment_bank_info'] ?? '');
+        setSetting($pdo, 'payment_qr_mode', $qrMode);
+        setSetting($pdo, 'promptpay_number', $promptpayNumber);
         setSetting($pdo, 'payment_bank_info', $bankInfo);
 
         if (isset($_POST['remove_qr']) && $_POST['remove_qr'] === '1') {
@@ -87,6 +91,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+$qrMode = getSetting($pdo, 'payment_qr_mode', 'promptpay');
+$promptpayNumber = getSetting($pdo, 'promptpay_number', '0812345678');
 $qrImage = getSetting($pdo, 'payment_qr_image');
 $bankInfo = getSetting($pdo, 'payment_bank_info');
 
@@ -126,25 +132,47 @@ renderAdminHeader('จัดการข้อมูลการชำระเ�
     <form method="POST" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
         <input type="hidden" name="action" value="save_qr">
         <div class="flex flex-col items-center justify-center bg-slate-50 border border-slate-200 rounded-xl p-4">
-            <?php if ($qrImage !== '' && file_exists(__DIR__ . '/../uploads/qr/' . $qrImage)): ?>
+            <?php if ($qrMode === 'upload' && $qrImage !== '' && file_exists(__DIR__ . '/../uploads/qr/' . $qrImage)): ?>
                 <img src="../uploads/qr/<?= e($qrImage) ?>" alt="QR Code ร้านค้า" class="w-44 h-44 object-contain rounded-lg bg-white border p-1">
-                <label class="mt-3 inline-flex items-center gap-1.5 text-xs text-rose-600 cursor-pointer">
+                <span class="mt-2 text-xs font-medium text-slate-600">โหมด: รูป QR ที่อัปโหลดเอง</span>
+                <label class="mt-2 inline-flex items-center gap-1.5 text-xs text-rose-600 cursor-pointer">
                     <input type="checkbox" name="remove_qr" value="1"> ลบรูป QR Code นี้
                 </label>
+            <?php elseif ($promptpayNumber !== ''): ?>
+                <img src="https://promptpay.io/<?= e($promptpayNumber) ?>.png" alt="PromptPay QR" class="w-44 h-44 object-contain rounded-lg bg-white border p-1">
+                <span class="mt-2 text-xs font-medium text-emerald-700">โหมด: PromptPay (<?= e($promptpayNumber) ?>)</span>
             <?php else: ?>
                 <div class="w-44 h-44 flex items-center justify-center text-xs text-slate-400 text-center border border-dashed border-slate-300 rounded-lg bg-white p-3">
-                    ยังไม่ได้อัปโหลด QR Code ของร้าน
+                    กรุณาระบุเบอร์พร้อมเพย์หรืออัปโหลด QR Code
                 </div>
             <?php endif; ?>
         </div>
         <div class="md:col-span-2 space-y-4">
             <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1">อัปโหลดรูปภาพ QR Code ของคุณ (JPG, PNG, WEBP)</label>
+                <label class="block text-sm font-medium text-slate-700 mb-2">เลือกรูปแบบ QR Code ที่แสดงให้ลูกค้า</label>
+                <div class="flex flex-wrap gap-4 text-sm">
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="payment_qr_mode" value="promptpay" <?= $qrMode === 'promptpay' ? 'checked' : '' ?>>
+                        <span>ใช้ PromptPay.io (สร้าง QR ตามยอดเงินอัตโนมัติ)</span>
+                    </label>
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="radio" name="payment_qr_mode" value="upload" <?= $qrMode === 'upload' ? 'checked' : '' ?>>
+                        <span>ใช้รูป QR Code ที่อัปโหลดเอง</span>
+                    </label>
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">เบอร์โทรศัพท์พร้อมเพย์ (สำหรับ https://promptpay.io/[เบอร์โทรศัพท์])</label>
+                <input type="text" name="promptpay_number" value="<?= e($promptpayNumber) ?>" placeholder="เช่น 0812345678"
+                       class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">หรืออัปโหลดรูปภาพ QR Code ของคุณ (JPG, PNG, WEBP)</label>
                 <input type="file" name="qr_image" accept=".jpg,.jpeg,.png,.webp" class="block w-full text-sm text-slate-600">
             </div>
             <div>
                 <label class="block text-sm font-medium text-slate-700 mb-1">รายละเอียดบัญชี / ชื่อบัญชีรับเงิน (แสดงให้ลูกค้าเห็น)</label>
-                <textarea name="payment_bank_info" rows="3" placeholder="เช่น ธนาคารกสิกรไทย 123-4-56789-0 ชื่อบัญชี บจก. ไอทีช็อป"
+                <textarea name="payment_bank_info" rows="2" placeholder="เช่น ธนาคารกสิกรไทย 123-4-56789-0 ชื่อบัญชี บจก. ไอทีช็อป"
                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"><?= e($bankInfo) ?></textarea>
             </div>
             <button type="submit" class="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700">
