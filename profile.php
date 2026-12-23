@@ -58,72 +58,28 @@ renderStoreHead('จัดการข้อมูลส่วนตัว', '')
 renderStoreNavbar($pdo, '');
 ?>
 
-<main class="max-w-4xl mx-auto px-4 py-8 w-full">
-    <a href="index.php" class="inline-flex items-center text-sm font-medium text-[#0D9488] hover:underline mb-4">← กลับหน้าหลัก</a>
-    <h1 class="text-2xl font-bold text-slate-900 mb-6">จัดการข้อมูลสมาชิก</h1>
-
-    <?php if ($msg): ?>
-        <div class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-emerald-800 text-sm"><?= htmlspecialchars($msg) ?></div>
-    <?php endif; ?>
-    <?php if ($err): ?>
-        <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-rose-800 text-sm"><?= htmlspecialchars($err) ?></div>
-    <?php endif; ?>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
-            <h2 class="text-lg font-semibold text-slate-900 mb-4">แก้ไขข้อมูลส่วนตัว</h2>
-            <form method="POST" class="space-y-4">
-                <input type="hidden" name="action" value="profile">
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">อีเมล</label>
-                    <input type="text" value="<?= htmlspecialchars($user['email'] ?? '') ?>" disabled
-                           class="w-full rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-sm text-slate-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">ชื่อ-นามสกุล</label>
-                    <input type="text" name="name" value="<?= htmlspecialchars($user['name'] ?? '') ?>" required
-                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D9488]">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">เบอร์โทร</label>
-                    <input type="text" name="phone" value="<?= htmlspecialchars($user['phone'] ?? '') ?>"
-                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D9488]">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">ที่อยู่จัดส่ง</label>
-                    <textarea name="address" rows="3"
-                              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D9488]"><?= htmlspecialchars($user['address'] ?? '') ?></textarea>
-                </div>
-                <button type="submit" class="w-full px-4 py-2.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-semibold transition">
-                    บันทึกข้อมูลส่วนตัว
-                </button>
-            </form>
-        </div>
-
-        <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 h-fit">
-            <h2 class="text-lg font-semibold text-slate-900 mb-4">เปลี่ยนรหัสผ่าน</h2>
-            <form method="POST" class="space-y-4">
-                <input type="hidden" name="action" value="password">
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">รหัสผ่านปัจจุบัน</label>
-                    <input type="password" name="current_password" required
-                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D9488]">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">รหัสผ่านใหม่</label>
-                    <input type="password" name="new_password" required minlength="4"
-                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D9488]">
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-slate-700 mb-1">ยืนยันรหัสผ่านใหม่</label>
-                    <input type="password" name="confirm_password" required minlength="4"
-                           class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#0D9488]">
-                </div>
-                <button type="submit" class="w-full px-4 py-2.5 rounded-lg bg-[#0A0F1A] hover:bg-slate-800 text-white text-sm font-semibold transition">
-                    เปลี่ยนรหัสผ่าน
-                </button>
-            </form>
-        </div>
+<main class="wrap narrow">
+    <h1>โปรไฟล์</h1>
+    <?php if ($msg): ?><p class="msg" role="status"><?= htmlspecialchars($msg) ?></p><?php endif; ?>
+    <?php if ($err): ?><p class="msg bad" role="alert"><?= htmlspecialchars($err) ?></p><?php endif; ?>
+    <div class="cols">
+        <form method="POST">
+            <h2>ข้อมูลส่วนตัว</h2>
+            <input type="hidden" name="action" value="profile">
+            <label>อีเมล<input type="text" value="<?= htmlspecialchars($user['email'] ?? '') ?>" disabled></label>
+            <label>ชื่อ-นามสกุล<input type="text" name="name" value="<?= htmlspecialchars($user['name'] ?? '') ?>" required></label>
+            <label>เบอร์โทร<input type="text" name="phone" value="<?= htmlspecialchars($user['phone'] ?? '') ?>"></label>
+            <label>ที่อยู่จัดส่ง<textarea name="address" rows="3"><?= htmlspecialchars($user['address'] ?? '') ?></textarea></label>
+            <button class="btn" type="submit">บันทึกข้อมูล</button>
+        </form>
+        <form method="POST">
+            <h2>เปลี่ยนรหัสผ่าน</h2>
+            <input type="hidden" name="action" value="password">
+            <label>รหัสผ่านปัจจุบัน<input type="password" name="current_password" required></label>
+            <label>รหัสผ่านใหม่<input type="password" name="new_password" required minlength="4"></label>
+            <label>ยืนยันรหัสผ่านใหม่<input type="password" name="confirm_password" required minlength="4"></label>
+            <button class="btn alt" type="submit">เปลี่ยนรหัสผ่าน</button>
+        </form>
     </div>
 </main>
 <?php renderStoreFooter(); ?>
