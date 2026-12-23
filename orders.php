@@ -74,21 +74,21 @@ if (isset($_GET['view'])) {
 function userOrderBadge(string $status): array
 {
     return match ($status) {
-        'pending' => ['รอดำเนินการ', 'bg-amber-100 text-amber-800'],
-        'confirmed' => ['ยืนยันแล้ว', 'bg-blue-100 text-blue-800'],
-        'shipped' => ['จัดส่งแล้ว', 'bg-emerald-100 text-emerald-800'],
-        'cancelled' => ['ยกเลิก', 'bg-rose-100 text-rose-800'],
-        default => [$status, 'bg-slate-100 text-slate-800'],
+        'pending' => ['รอดำเนินการ', ''],
+        'confirmed' => ['ยืนยันแล้ว', ''],
+        'shipped' => ['จัดส่งแล้ว', 'ok'],
+        'cancelled' => ['ยกเลิก', 'bad'],
+        default => [$status, ''],
     };
 }
 
 function userPaymentBadge(string $status): array
 {
     return match ($status) {
-        'pending' => ['รอตรวจสอบ', 'bg-amber-100 text-amber-800'],
-        'paid' => ['ชำระแล้ว', 'bg-emerald-100 text-emerald-800'],
-        'rejected' => ['ไม่ผ่าน/กรุณาแนบใหม่', 'bg-rose-100 text-rose-800'],
-        default => [$status, 'bg-slate-100 text-slate-800'],
+        'pending' => ['รอตรวจสอบ', ''],
+        'paid' => ['ชำระแล้ว', 'ok'],
+        'rejected' => ['ไม่ผ่าน/กรุณาแนบใหม่', 'bad'],
+        default => [$status, ''],
     };
 }
 
@@ -96,103 +96,57 @@ renderStoreHead('ประวัติคำสั่งซื้อ', '');
 renderStoreNavbar($pdo, '');
 ?>
 
-<main class="max-w-6xl mx-auto px-4 py-8 w-full">
-    <a href="index.php" class="inline-flex items-center text-sm font-medium text-[#0D9488] hover:underline mb-4">← กลับหน้าหลัก</a>
-    <h1 class="text-2xl font-bold text-slate-900 mb-6">รายการคำสั่งซื้อและสถานะการชำระเงิน</h1>
-
-    <?php if ($createdId > 0): ?>
-        <div class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-emerald-800 text-sm">
-            สั่งซื้อสำเร็จ! หมายเลขคำสั่งซื้อ #<?= $createdId ?>
-        </div>
-    <?php endif; ?>
-    <?php if ($msg): ?>
-        <div class="mb-4 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-emerald-800 text-sm"><?= htmlspecialchars($msg) ?></div>
-    <?php endif; ?>
-    <?php if ($err): ?>
-        <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-rose-800 text-sm"><?= htmlspecialchars($err) ?></div>
-    <?php endif; ?>
+<main class="wrap">
+    <h1>คำสั่งซื้อของฉัน</h1>
+    <?php if ($createdId > 0): ?><p class="msg" role="status">สั่งซื้อแล้ว หมายเลข #<?= $createdId ?></p><?php endif; ?>
+    <?php if ($msg): ?><p class="msg" role="status"><?= htmlspecialchars($msg) ?></p><?php endif; ?>
+    <?php if ($err): ?><p class="msg bad" role="alert"><?= htmlspecialchars($err) ?></p><?php endif; ?>
 
     <?php if ($viewOrder): ?>
-        <div class="mb-6 bg-white rounded-xl border border-indigo-200 shadow-sm p-6">
-            <div class="flex items-center justify-between mb-4">
-                <h2 class="text-lg font-bold text-slate-900">รายละเอียดคำสั่งซื้อ #<?= (int)$viewOrder['id'] ?></h2>
-                <a href="orders.php" class="text-sm text-slate-500 hover:text-slate-800">ปิด ✕</a>
-            </div>
-            <p class="text-sm text-slate-600 mb-4"><span class="font-semibold text-slate-800">ที่อยู่จัดส่ง:</span> <?= nl2br(htmlspecialchars($viewOrder['shipping_address'])) ?></p>
-            <table class="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
-                <thead class="bg-slate-50 text-slate-600">
-                    <tr>
-                        <th class="px-4 py-2 text-left">สินค้า</th>
-                        <th class="px-4 py-2 text-right">ราคา/หน่วย</th>
-                        <th class="px-4 py-2 text-right">จำนวน</th>
-                        <th class="px-4 py-2 text-right">รวม</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    <?php foreach ($viewItems as $it): ?>
-                        <tr>
-                            <td class="px-4 py-2"><?= htmlspecialchars($it['product_name'] ?? 'สินค้าถูกลบ') ?></td>
-                            <td class="px-4 py-2 text-right">฿<?= number_format((float)$it['price'], 2) ?></td>
-                            <td class="px-4 py-2 text-right"><?= (int)$it['quantity'] ?></td>
-                            <td class="px-4 py-2 text-right font-medium">฿<?= number_format((float)$it['price'] * (int)$it['quantity'], 2) ?></td>
-                        </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
+        <h2>คำสั่งซื้อ #<?= (int)$viewOrder['id'] ?> <a class="muted" href="orders.php">ปิด</a></h2>
+        <p>ส่งที่: <?= nl2br(htmlspecialchars($viewOrder['shipping_address'])) ?></p><br>
+        <div class="scroll"><table>
+            <thead><tr><th>สินค้า</th><th class="num">ราคา</th><th class="num">จำนวน</th><th class="num">รวม</th></tr></thead>
+            <?php foreach ($viewItems as $it): ?>
+                <tr>
+                    <td><?= htmlspecialchars($it['product_name'] ?? 'สินค้าถูกลบ') ?></td>
+                    <td class="num">฿<?= number_format((float)$it['price'], 2) ?></td>
+                    <td class="num"><?= (int)$it['quantity'] ?></td>
+                    <td class="num">฿<?= number_format((float)$it['price'] * (int)$it['quantity'], 2) ?></td>
+                </tr>
+            <?php endforeach; ?>
+        </table></div>
     <?php endif; ?>
 
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <?php if (!$orders): ?>
-            <div class="p-8 text-center text-slate-500 text-sm">ยังไม่มีประวัติคำสั่งซื้อ</div>
-        <?php else: ?>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
-                    <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
-                        <tr>
-                            <th class="px-4 py-3">เลขที่</th>
-                            <th class="px-4 py-3">ยอดรวม</th>
-                            <th class="px-4 py-3">วิธีชำระ</th>
-                            <th class="px-4 py-3">สถานะชำระเงิน</th>
-                            <th class="px-4 py-3">สถานะคำสั่งซื้อ</th>
-                            <th class="px-4 py-3">หลักฐาน/สลิป</th>
-                            <th class="px-4 py-3">วันที่</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        <?php foreach ($orders as $o): ?>
-                            <?php [$pText, $pCls] = userPaymentBadge($o['payment_status']); ?>
-                            <?php [$oText, $oCls] = userOrderBadge($o['order_status']); ?>
-                            <tr class="hover:bg-slate-50">
-                                <td class="px-4 py-3 font-medium">
-                                    <a href="orders.php?view=<?= (int)$o['id'] ?>" class="text-indigo-600 hover:underline">#<?= (int)$o['id'] ?></a>
-                                </td>
-                                <td class="px-4 py-3 font-semibold">฿<?= number_format((float)$o['total_price'], 2) ?></td>
-                                <td class="px-4 py-3"><?= htmlspecialchars($o['payment_method']) ?></td>
-                                <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium <?= $pCls ?>"><?= htmlspecialchars($pText) ?></span></td>
-                                <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium <?= $oCls ?>"><?= htmlspecialchars($oText) ?></span></td>
-                                <td class="px-4 py-3">
-                                    <?php if (!empty($o['payment_slip'])): ?>
-                                        <a href="uploads/slips/<?= htmlspecialchars($o['payment_slip']) ?>" target="_blank" class="text-indigo-600 hover:underline block mb-1">ดูสลิป ↗</a>
-                                    <?php endif; ?>
-                                    <?php if ($o['payment_method'] === 'QR' && $o['payment_status'] !== 'paid' && $o['order_status'] !== 'cancelled'): ?>
-                                        <form method="POST" enctype="multipart/form-data" class="flex items-center gap-1 mt-1">
-                                            <input type="hidden" name="action" value="upload_slip">
-                                            <input type="hidden" name="order_id" value="<?= (int)$o['id'] ?>">
-                                            <input type="file" name="payment_slip" accept=".jpg,.jpeg,.png,.webp" required class="text-xs w-40">
-                                            <button type="submit" class="px-2 py-1 rounded bg-indigo-600 text-white text-xs">อัปโหลด</button>
-                                        </form>
-                                    <?php elseif (empty($o['payment_slip'])): ?>
-                                        <span class="text-slate-400">-</span>
-                                    <?php endif; ?>
-                                </td>
-                                <td class="px-4 py-3 text-slate-500"><?= htmlspecialchars($o['created_at']) ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php endif; ?>
-    </div>
+    <?php if (!$orders): ?>
+        <p>ยังไม่มีคำสั่งซื้อ <a href="index.php">ไปเลือกสินค้า</a></p>
+    <?php else: ?>
+        <div class="scroll"><table>
+            <thead><tr><th>เลขที่ / วันที่</th><th class="num">ยอดรวม</th><th>การชำระเงิน</th><th>สถานะ</th><th>สลิป</th></tr></thead>
+            <?php foreach ($orders as $o): ?>
+                <?php [$pText, $pCls] = userPaymentBadge($o['payment_status']); ?>
+                <?php [$oText, $oCls] = userOrderBadge($o['order_status']); ?>
+                <tr>
+                    <td><a href="orders.php?view=<?= (int)$o['id'] ?>">#<?= (int)$o['id'] ?></a><div class="muted"><?= htmlspecialchars($o['created_at']) ?></div></td>
+                    <td class="num">฿<?= number_format((float)$o['total_price'], 2) ?></td>
+                    <td><?= htmlspecialchars($o['payment_method']) ?><div class="<?= $pCls ?>"><?= htmlspecialchars($pText) ?></div></td>
+                    <td class="<?= $oCls ?>"><?= htmlspecialchars($oText) ?></td>
+                    <td>
+                        <?php if (!empty($o['payment_slip'])): ?>
+                            <a href="uploads/slips/<?= htmlspecialchars($o['payment_slip']) ?>" target="_blank">ดูสลิป</a>
+                        <?php endif; ?>
+                        <?php if ($o['payment_method'] === 'QR' && $o['payment_status'] !== 'paid' && $o['order_status'] !== 'cancelled'): ?>
+                            <form method="POST" enctype="multipart/form-data">
+                                <input type="hidden" name="action" value="upload_slip">
+                                <input type="hidden" name="order_id" value="<?= (int)$o['id'] ?>">
+                                <input type="file" name="payment_slip" accept=".jpg,.jpeg,.png,.webp" required aria-label="ไฟล์สลิป">
+                                <button class="btn small" type="submit">อัปโหลด</button>
+                            </form>
+                        <?php elseif (empty($o['payment_slip'])): ?>-<?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+        </table></div>
+    <?php endif; ?>
 </main>
 <?php renderStoreFooter(); ?>

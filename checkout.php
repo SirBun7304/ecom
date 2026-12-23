@@ -153,119 +153,57 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
-?>
+
 renderStoreHead('ยืนยันคำสั่งซื้อ', '');
 renderStoreNavbar($pdo, '');
 ?>
 
-<main class="max-w-4xl mx-auto px-4 py-8 w-full">
-    <a href="cart.php" class="inline-flex items-center text-sm font-medium text-[#0D9488] hover:underline mb-4">← กลับไปตะกร้าสินค้า</a>
-    <h1 class="text-2xl font-bold text-slate-900 mb-6">ยืนยันคำสั่งซื้อและชำระเงิน</h1>
-
-    <?php if ($error): ?>
-        <div class="mb-4 rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-rose-800 text-sm"><?= htmlspecialchars($error) ?></div>
-    <?php endif; ?>
-
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 mb-6">
-        <h2 class="text-lg font-semibold text-slate-900 mb-4">สรุปรายการสินค้า</h2>
-        <table class="w-full text-sm text-left">
-            <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
-                <tr>
-                    <th class="px-4 py-2">สินค้า</th>
-                    <th class="px-4 py-2 text-right">จำนวน</th>
-                    <th class="px-4 py-2 text-right">ราคา/หน่วย</th>
-                    <th class="px-4 py-2 text-right">รวม</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
+<main class="wrap">
+    <h1>ยืนยันคำสั่งซื้อ</h1>
+    <?php if ($error): ?><p class="msg bad" role="alert"><?= htmlspecialchars($error) ?></p><?php endif; ?>
+    <div class="cols">
+        <section>
+            <h2>รายการสินค้า</h2>
+            <table>
                 <?php foreach ($items as $it): ?>
                     <tr>
-                        <td class="px-4 py-2"><?= htmlspecialchars($it['name']) ?></td>
-                        <td class="px-4 py-2 text-right"><?= (int)$it['qty'] ?></td>
-                        <td class="px-4 py-2 text-right">฿<?= number_format($it['price'], 2) ?></td>
-                        <td class="px-4 py-2 text-right font-medium">฿<?= number_format($it['subtotal'], 2) ?></td>
+                        <td><?= htmlspecialchars($it['name']) ?><div class="muted"><?= (int)$it['qty'] ?> × ฿<?= number_format($it['price'], 2) ?></div></td>
+                        <td class="num">฿<?= number_format($it['subtotal'], 2) ?></td>
                     </tr>
                 <?php endforeach; ?>
-            </tbody>
-        </table>
-        <div class="mt-4 pt-4 border-t border-slate-200 text-right text-lg font-bold">
-            ยอดชำระสุทธิ: <span class="font-num text-[#0D9488]">฿<?= number_format($total, 2) ?></span>
-        </div>
-    </div>
+                <tfoot><tr><td>ยอดชำระ</td><td class="num"><span class="price">฿<?= number_format($total, 2) ?></span></td></tr></tfoot>
+            </table>
+        </section>
 
-    <form method="POST" enctype="multipart/form-data" class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
-        <div>
-            <label class="block text-sm font-semibold text-slate-800 mb-1">ที่อยู่จัดส่ง</label>
-            <textarea name="shipping_address" rows="3" required
-                      class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"><?= htmlspecialchars($userInfo['address'] ?? '') ?></textarea>
-        </div>
+        <form method="POST" enctype="multipart/form-data">
+            <label>ที่อยู่จัดส่ง
+                <textarea name="shipping_address" rows="3" required><?= htmlspecialchars($userInfo['address'] ?? '') ?></textarea>
+            </label>
+            <h2>วิธีชำระเงิน</h2>
+            <label class="pay"><input type="radio" name="payment_method" value="COD" checked onchange="toggleQR(false)"> เก็บเงินปลายทาง</label>
+            <label class="pay"><input type="radio" name="payment_method" value="QR" onchange="toggleQR(true)"> สแกน QR แล้วแนบสลิป</label>
 
-        <div>
-            <label class="block text-sm font-semibold text-slate-800 mb-2">เลือกวิธีการชำระเงิน</label>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label class="flex items-center gap-3 p-3.5 rounded-lg border border-slate-300 cursor-pointer hover:bg-slate-50">
-                    <input type="radio" name="payment_method" value="COD" checked onchange="toggleQR(false)">
-                    <div>
-                        <div class="font-medium text-sm">เก็บเงินปลายทาง (COD)</div>
-                        <div class="text-xs text-slate-500">ชำระเงินเมื่อได้รับสินค้า</div>
-                    </div>
-                </label>
-                <label class="flex items-center gap-3 p-3.5 rounded-lg border border-slate-300 cursor-pointer hover:bg-slate-50">
-                    <input type="radio" name="payment_method" value="QR" onchange="toggleQR(true)">
-                    <div>
-                        <div class="font-medium text-sm">สแกน QR Code (โอนเงิน)</div>
-                        <div class="text-xs text-slate-500">โอนเงินและแนบสลิปการโอน</div>
-                    </div>
-                </label>
-            </div>
-        </div>
-
-        <div id="qrBox" class="hidden rounded-xl border border-teal-200 bg-teal-50/50 p-5 space-y-4">
-            <div class="flex flex-col sm:flex-row items-center gap-5">
+            <div id="qrBox" hidden>
                 <?php if ($qrMode === 'upload' && $qrImage !== '' && file_exists(__DIR__ . '/uploads/qr/' . $qrImage)): ?>
-                    <img src="uploads/qr/<?= htmlspecialchars($qrImage) ?>"
-                         alt="QR Code ชำระเงิน" class="w-44 h-44 object-contain rounded-lg border bg-white p-1">
+                    <img src="uploads/qr/<?= htmlspecialchars($qrImage) ?>" alt="QR Code ชำระเงิน">
                 <?php else: ?>
-                    <img src="https://promptpay.io/<?= htmlspecialchars($promptpayNumber) ?>/<?= number_format($total, 2, '.', '') ?>.png"
-                         alt="QR PromptPay" class="w-44 h-44 rounded-lg border bg-white p-1">
+                    <img src="https://promptpay.io/<?= htmlspecialchars($promptpayNumber) ?>/<?= number_format($total, 2, '.', '') ?>.png" alt="QR PromptPay">
+                    <p>พร้อมเพย์ <?= htmlspecialchars($promptpayNumber) ?></p>
                 <?php endif; ?>
-                <div class="text-sm space-y-1.5">
-                    <p class="font-semibold text-slate-900">สแกน QR Code เพื่อชำระเงิน</p>
-                    <p class="text-slate-600">ยอดที่ต้องชำระ: <span class="font-num font-bold text-[#0D9488]">฿<?= number_format($total, 2) ?></span></p>
-                    <?php if ($qrMode !== 'upload'): ?>
-                        <p class="text-xs text-slate-600">พร้อมเพย์: <span class="font-num font-semibold"><?= htmlspecialchars($promptpayNumber) ?></span></p>
-                    <?php endif; ?>
-                    <?php if ($bankInfo !== ''): ?>
-                        <p class="text-slate-700 whitespace-pre-line bg-white/80 rounded-lg p-2.5 border border-indigo-100 text-xs"><?= htmlspecialchars($bankInfo) ?></p>
-                    <?php endif; ?>
-                    <p class="text-xs text-slate-500">หลังโอนเงินเรียบร้อยแล้ว กรุณาอัปโหลดรูปสลิปด้านล่าง</p>
-                </div>
+                <?php if ($bankInfo !== ''): ?><p class="pre muted"><?= htmlspecialchars($bankInfo) ?></p><?php endif; ?>
+                <label>สลิปโอนเงิน <input type="file" name="payment_slip" accept=".jpg,.jpeg,.png,.webp"></label>
             </div>
-            <div>
-                <label class="block text-sm font-medium text-slate-700 mb-1">แนบหลักฐานการโอนเงิน / สลิป</label>
-                <input type="file" name="payment_slip" accept=".jpg,.jpeg,.png,.webp" class="block w-full text-sm text-slate-600">
+            <div class="actions">
+                <button class="btn" type="submit">ยืนยันการสั่งซื้อ</button>
+                <a href="cart.php">กลับไปตะกร้า</a>
             </div>
-        </div>
-
-        <div class="flex flex-col sm:flex-row gap-3">
-            <a href="cart.php" class="sm:w-1/3 py-3 rounded-lg bg-slate-200 text-slate-700 font-semibold hover:bg-slate-300 text-center transition">
-                ยกเลิก / กลับตะกร้า
-            </a>
-            <button type="submit" class="sm:w-2/3 py-3 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white font-semibold transition">
-                ยืนยันการสั่งซื้อ
-            </button>
-        </div>
-    </form>
+        </form>
+    </div>
 </main>
 
 <script>
 function toggleQR(show) {
-    const box = document.getElementById('qrBox');
-    if (show) {
-        box.classList.remove('hidden');
-    } else {
-        box.classList.add('hidden');
-    }
+    document.getElementById('qrBox').hidden = !show;
 }
 </script>
 <?php renderStoreFooter(); ?>
